@@ -256,7 +256,7 @@ function FindingFix({ finding }: { finding: Finding }) {
   const { theme } = useUiRuntime();
   const [open, setOpen] = useState(false);
   const { fix, fixNote } = finding;
-  const line = fix?.kind === "code" && !fix.code.trim().includes("\n") ? fix.code.trim() : null;
+  const line = fix?.kind === "code" && !fix.code.trimEnd().includes("\n") ? fix.code.trimEnd() : null;
   const prose = fix?.kind === "proposal" ? fix.text : fixNote;
   const long = line === null && (fix?.kind === "patch" || fix?.kind === "code");
   if (line === null && prose === null && !long) return null;
@@ -368,7 +368,7 @@ export function Findings({ props }: { props: Props }) {
             {shown.detail ? (
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}><InlineMarkdown text={shown.detail} theme={theme} /></Text>
             ) : null}
-            <FindingFix finding={item} />
+            <FindingFix key={`${item.title} ${loc}`} finding={item} />
             {lifecycle ? (
               <Text
                 style={{

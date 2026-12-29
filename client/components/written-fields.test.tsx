@@ -36,6 +36,7 @@ const { Acceptance } = await import("./project");
 const { Plan } = await import("./widgets");
 
 type Node = TestRenderer.ReactTestInstance;
+let rerender!: (element: React.ReactElement) => void;
 function render(element: React.ReactElement) {
   const runtime = {
     monoFont: "mono",
@@ -43,9 +44,11 @@ function render(element: React.ReactElement) {
     blockKey: null,
   } as never;
   let renderer!: TestRenderer.ReactTestRenderer;
+  const tree = (child: React.ReactElement) => <UiRuntimeContext.Provider value={runtime}>{child}</UiRuntimeContext.Provider>;
   act(() => {
-    renderer = TestRenderer.create(<UiRuntimeContext.Provider value={runtime}>{element}</UiRuntimeContext.Provider>);
+    renderer = TestRenderer.create(tree(element));
   });
+  rerender = (next) => act(() => renderer.update(tree(next)));
   return renderer.root;
 }
 const plain = (node: Node | string): string => (typeof node === "string" ? node : node.children.map(plain).join(""));
@@ -74,7 +77,7 @@ describe("Findings fix", () => {
   const findings = (item: Record<string, unknown>) => render(<Findings props={{ items: [{ severity: "high", title: "T", file: "src/a.ts", ...item }] } as never} />);
 
   it("shows a one-line fix as written, since it may be code", () => {
-    for (const fix of ["Pass the payload too", "area = a*b*c", "rows[i](j)", "self.__init__(x)"]) {
+    for (const fix of ["Pass the payload too", "area = a*b*c", "rows[i](j)", "self.__init__(x)", "    return x"]) {
       const out = lines(findings({ fix }));
       expect(out).toContain(`Fix: ${fix}`);
       expect(out).not.toContain("Show fix");
@@ -96,6 +99,13 @@ describe("Findings fix", () => {
     const root = findings({ fix: "if (a) {\n  b();\n}" });
     press(root, "Show fix");
     expect(lines(root)).toEqual(expect.arrayContaining(["ts", "if (a) {\n  b();\n}"]));
+  });
+  it("starts closed when another finding takes the same place", () => {
+    const report = (title: string) => <Findings props={{ items: [{ severity: "high", title, fix: PATCH }] } as never} />;
+    const root = render(report("A"));
+    press(root, "Show fix");
+    rerender(report("B"));
+    expect(lines(root)).toEqual(expect.arrayContaining(["B", "Show fix"]));
   });
   it("shows ESLint's note when its edit can't be drawn without the source", () => {
     const fix = { range: [0, 1], text: "" };
